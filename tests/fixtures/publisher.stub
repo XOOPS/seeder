@@ -1,0 +1,15 @@
+<?php
+
+// Static analysis only. Installed-module checks use the actual Publisher declarations.
+namespace XoopsModules\Publisher;
+
+interface Constants
+{
+    public const PUBLISHER_STATUS_OFFLINE = 3;
+}
+
+class Helper
+{
+    public static function getInstance(bool $debug = false): self {}
+    public function getHandler(string $name): \XoopsObjectHandler|false {}
+}

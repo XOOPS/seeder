@@ -1,0 +1,12 @@
+includes:
+    - tests/phpstan.php
+parameters:
+    level: 6
+    dynamicConstantNames:
+        - XOOPS_ROOT_PATH
+        - XOOPS_VAR_PATH
+    paths:
+        - src
+        - examples
+        - bin
+        - admin

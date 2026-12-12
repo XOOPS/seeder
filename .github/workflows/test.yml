@@ -1,0 +1,142 @@
+name: Seeder checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, mysqli
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer unit
+
+  installed:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: seeder
+    strategy:
+      matrix:
+        include:
+          - php: '8.2'
+            database: mariadb:10.11
+            case_mode: 1
+          - php: '8.3'
+            database: mysql:8.4
+            case_mode: 0
+          - php: '8.4'
+            database: mysql:8.4
+            case_mode: 0
+            publisher: true
+          - php: '8.5'
+            database: mysql:26.10
+            case_mode: 1
+            publisher: true
+          - php: '8.6'
+            database: mariadb:10.11
+            case_mode: 0
+          - php: '8.2'
+            database: mariadb:10.11
+            case_mode: 1
+            standalone: true
+    env:
+      XOOPS_CORE: ${{ github.workspace }}/.local/core
+      XOOPS_EXPECT_CASE_MODE: ${{ matrix.case_mode }}
+      MYSQL_DATABASE: xoops_seeder_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: seeder
+      - uses: actions/checkout@v4
+        with:
+          repository: XOOPS/XoopsCore27
+          ref: 49e70e501881de5b9e26909e5998b3247f9970e5
+          path: .local/core
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, mysqli, sodium, dom, gd
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer test
+      - name: Install the checkout through Core's shared Composer project
+        if: matrix.standalone != true
+        run: |
+          lib="$XOOPS_CORE/htdocs/xoops_lib"
+          cp "$lib/composer.dist.json" "$lib/composer.json"
+          cp "$lib/composer.dist.lock" "$lib/composer.lock"
+          composer -d "$lib" config repositories.seeder path "$PWD"
+          faker=$(php -r '$lock = json_decode(file_get_contents("composer.lock"), true, flags: JSON_THROW_ON_ERROR);
+            echo array_column($lock["packages"], "version", "name")["fakerphp/faker"] ?? "";')
+          test -n "$faker"
+          composer -d "$lib" require --dev 'xoops/seeder:@dev' "fakerphp/faker:$faker" --no-interaction
+          php "$lib/vendor/bin/seed.php" --export-sql | cmp - sql/sample.sql
+      - name: Validate Publisher source pin
+        if: matrix.publisher == true
+        env:
+          SOURCE: ${{ vars.PUBLISHER_REPOSITORY }}
+          REVISION: ${{ vars.PUBLISHER_SHA }}
+        run: |
+          if [[ -z "$SOURCE$REVISION" ]]; then
+            echo "::warning::Real Publisher requires PUBLISHER_REPOSITORY and PUBLISHER_SHA"
+          else
+            [[ "$REVISION" =~ ^[0-9a-f]{40}$ && "$SOURCE" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || exit 1
+            echo "XOOPS_PUBLISHER=$GITHUB_WORKSPACE/.local/publisher" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: matrix.publisher == true && vars.PUBLISHER_SHA != ''
+        with:
+          repository: ${{ vars.PUBLISHER_REPOSITORY }}
+          ref: ${{ vars.PUBLISHER_SHA }}
+          path: .local/publisher
+          persist-credentials: false
+      - name: Exercise a disposable database
+        env:
+          ENGINE: ${{ matrix.database }}
+          TEST_PREFIX: ${{ matrix.standalone && 'XOOPS_2FA_TEST' || 'XOOPS_SEEDER_TEST' }}
+          XOOPS_SEED_HISTORY_FILE: ${{ runner.temp }}/seed-history.json
+        run: |
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          container=$(docker run -d --rm -p 127.0.0.1::3306 -e MYSQL_ROOT_PASSWORD \
+            -e MYSQL_ROOT_HOST=% -e MYSQL_DATABASE "$ENGINE" \
+            --lower-case-table-names="$XOOPS_EXPECT_CASE_MODE")
+          trap 'docker stop "$container"' EXIT
+          export TEST_PORT="$(docker port "$container" 3306/tcp | cut -d: -f2)"
+          export "${TEST_PREFIX}_DATABASE=$MYSQL_DATABASE" "${TEST_PREFIX}_HOST=127.0.0.1" "${TEST_PREFIX}_USER=root"
+          export "${TEST_PREFIX}_PORT=$TEST_PORT" "${TEST_PREFIX}_PASSWORD=$MYSQL_ROOT_PASSWORD"
+          ready=false
+          for attempt in {1..60}; do
+            if php -r 'new mysqli("127.0.0.1", "root", getenv("MYSQL_ROOT_PASSWORD"),
+              getenv("MYSQL_DATABASE"), (int) getenv("TEST_PORT"));' 2>/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != true ]]; then
+            echo "::error::Database did not accept connections after 60 attempts"
+            docker logs --tail 50 "$container"
+            exit 1
+          fi
+          exclude=(--exclude-group benchmark)
+          if [[ -z "${XOOPS_PUBLISHER:-}" ]]; then exclude+=(--exclude-group publisher); fi
+          php vendor/bin/phpunit --testsuite integration "${exclude[@]}" \
+            --fail-on-skipped --fail-on-empty-test-suite
+          test -s "$XOOPS_SEED_HISTORY_FILE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seed-history-php-${{ matrix.php }}-${{ matrix.standalone && 'standalone' || 'shared' }}
+          path: ${{ runner.temp }}/seed-history.json
+          retention-days: 7

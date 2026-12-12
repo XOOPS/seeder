@@ -1,0 +1,7 @@
+/vendor/
+/.phpunit.cache/
+/.local/
+/.phpunit.result.cache
+/.idea/
+/.remember/
+/docs/compound-velocity.md

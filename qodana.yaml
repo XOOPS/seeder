@@ -1,0 +1,16 @@
+version: "1.0"
+image: jetbrains/qodana-php:2026.2
+profile:
+  name: qodana.recommended
+php:
+  version: "8.2"
+
+bootstrap: composer install --no-interaction --prefer-dist --no-plugins --no-scripts --no-progress
+
+exclude:
+  - name: All
+    paths:
+      - docs
+      - vendor
+      - .phpunit.cache
+      - .qodana

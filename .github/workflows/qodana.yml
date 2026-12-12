@@ -1,0 +1,39 @@
+name: Qodana
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  qodana:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      enabled: ${{ secrets.QODANA_TOKEN != '' }}
+    steps:
+      - name: Explain skipped scan
+        if: env.enabled != 'true'
+        run: echo "::notice::QODANA_TOKEN is unavailable. Skipping Qodana."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.enabled == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Qodana
+        if: env.enabled == 'true'
+        uses: JetBrains/qodana-action@3e8d76ff0e0241618abd808682f426afe84bab3f # v2026.2.2
+        env:
+          QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
+        with:
+          upload-result: true
+          post-pr-comment: false
+          push-fixes: none

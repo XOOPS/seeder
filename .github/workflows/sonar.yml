@@ -1,0 +1,57 @@
+name: SonarCloud
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sonarcloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      enabled: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - name: Explain skipped scan
+        if: env.enabled != 'true'
+        run: echo "::notice::SONAR_TOKEN is unavailable. Skipping SonarCloud."
+
+      - name: Check SonarCloud settings
+        if: env.enabled == 'true' && (vars.SONAR_ORGANIZATION == '' || vars.SONAR_PROJECT_KEY == '')
+        run: |
+          echo "::error::Set the SONAR_ORGANIZATION and SONAR_PROJECT_KEY repository variables."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.enabled == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        if: env.enabled == 'true'
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+          coverage: pcov
+
+      - name: Measure unit test coverage
+        if: env.enabled == 'true'
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          php vendor/bin/phpunit --testsuite unit --coverage-filter src --coverage-clover coverage.xml
+
+      - name: Run SonarCloud
+        if: env.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
