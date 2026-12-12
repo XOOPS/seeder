@@ -1,4 +1,6 @@
 build:
+  # PHPStan Turbo requires glibc 2.34 or newer.
+  image: default-jammy
   environment:
     php:
       version: '8.2'
@@ -16,7 +18,8 @@ build:
             git -C .local/core checkout --quiet --detach FETCH_HEAD
       tests:
         override:
-          - command: XOOPS_CORE="$PWD/.local/core" composer analyse -- --error-format=checkstyle > .local/phpstan-checkstyle.xml
+          - command: XOOPS_CORE="$PWD/.local/core" php vendor/bin/phpstan analyse --error-format=checkstyle > .local/phpstan-checkstyle.xml
+            idle_timeout: 600
             analysis:
               file: .local/phpstan-checkstyle.xml
               format: general-checkstyle
