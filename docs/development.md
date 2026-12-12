@@ -21,7 +21,7 @@ The [SonarCloud](../.github/workflows/sonar.yml) and [Qodana](../.github/workflo
 
 - **SonarCloud** — Import the repository into SonarQube Cloud and select CI-based analysis. Disable automatic analysis to avoid duplicate scans. Set the GitHub Actions repository variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` to the keys shown in the project settings. Add `SONAR_TOKEN` as an Actions secret. The workflow measures unit test coverage for `src/` with PCOV. It does not require a Core checkout or a database.
 - **Qodana** — Create a PHP project in Qodana Cloud and save its project token as the Actions secret `QODANA_TOKEN`. The [PHP configuration](../qodana.yaml) installs locked dependencies and uses the recommended profile for PHP 8.2. Review the report in the workflow artifacts. The scan runs without a Core installation, so check unresolved Core symbols against the installed-site tests.
-- **Scrutinizer** — Add the repository to Scrutinizer and enable repository builds. The [build](../.scrutinizer.yml) runs the project's PHPStan check on PHP 8.2 against the same pinned Core revision as GitHub Actions and imports the Checkstyle report. Scrutinizer's built-in PHP analyzer is disabled because its parser rejects PHP 8.2 readonly classes.
+- **Scrutinizer** — Add the repository to Scrutinizer and enable repository builds. The [build](../.scrutinizer.yml) runs the project's PHPStan check on PHP 8.2 against the same pinned Core revision as GitHub Actions. PHPStan reports findings in the test log and fails the build on errors. Scrutinizer's built-in PHP analyzer is disabled because its parser rejects PHP 8.2 readonly classes.
 
 ## Move an existing site to the shared installation
 

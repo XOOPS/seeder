@@ -21,11 +21,7 @@ build:
           - command: >-
               XOOPS_CORE="$PWD/.local/core" XDEBUG_MODE=off
               php -d disable_functions=proc_open,pcntl_exec vendor/bin/phpstan analyse
-              --memory-limit=512M --error-format=checkstyle > .local/phpstan-checkstyle.xml
-            idle_timeout: 600
-            analysis:
-              file: .local/phpstan-checkstyle.xml
-              format: general-checkstyle
+              --memory-limit=512M --error-format=table --no-progress -v
 
 tools:
   # The built-in analyzer cannot parse PHP 8.2 readonly classes.
