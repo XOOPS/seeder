@@ -34,6 +34,10 @@ Cleanup removes the entire tracked seed, across all volumes.
 HELP;
 
 try {
+    if (!isset($argv)) {
+        throw new RuntimeException('CLI arguments are unavailable. Enable register_argc_argv for PHP CLI.');
+    }
+
     $options = [];
     $pattern = '/^--(?:(apply|dry-run|cleanup|list|status|history|export-sql|adopt-changed|prune-missing)'
         . '|(seeder|count|size|seed|confirm|config)=(.+))$/D';
