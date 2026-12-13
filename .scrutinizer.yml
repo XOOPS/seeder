@@ -1,18 +1,28 @@
 build:
+  image: default-jammy
   environment:
     php:
       version: '8.2'
   nodes:
     analysis:
+      dependencies:
+        override:
+          - composer install --no-interaction --prefer-dist --no-progress
+          - |
+            set -e
+            git init --quiet .local/core
+            # Match the Core revision used in .github/workflows/test.yml.
+            git -C .local/core fetch --quiet --depth=1 --no-tags \
+              https://github.com/XOOPS/XoopsCore27.git 49e70e501881de5b9e26909e5998b3247f9970e5
+            git -C .local/core checkout --quiet --detach FETCH_HEAD
       tests:
         override:
-          - php-scrutinizer-run
-
-filter:
-  excluded_paths:
-    - 'tests/'
-    - 'docs/'
-    - 'vendor/'
+          # Keep PHPStan in one process on this runner, including startup.
+          - command: >-
+              XOOPS_CORE="$PWD/.local/core" XDEBUG_MODE=off
+              php -d disable_functions=proc_open,pcntl_exec vendor/bin/phpstan analyse
+              --memory-limit=512M --error-format=table --no-progress -v
 
 tools:
-  php_analyzer: true
+  # The built-in analyzer cannot parse PHP 8.2 readonly classes.
+  php_analyzer: false
