@@ -134,6 +134,36 @@ PHP;
         $this->assertSeedRemoved(27, $first['generated'] + $second['generated']);
     }
 
+    public function testPreviewDetectsMissingAuthorsBeforeNewUsersInheritContent(): void
+    {
+        $this->fixtureTables[] = 'xoopspoll_log';
+        $this->execute('CREATE TABLE {p}xoopspoll_log (user_id INT NOT NULL) ENGINE=InnoDB');
+        $this->execute('ALTER TABLE {p}users AUTO_INCREMENT = 51');
+        $this->execute('INSERT INTO {p}xoopscomments (com_uid) VALUES (0),(1),(51),(51),(55)');
+        $this->execute('INSERT INTO {p}xoopspoll_log VALUES (0),(1),(52),(55)');
+        $options = ['--seeder=users', '--count=2'];
+        self::assertSame([], $this->cli(['--seeder=groups'])['missingAuthors']);
+        $preview = $this->cli([...$options, '--dry-run']);
+        self::assertSame(9, $preview['planned']);
+        self::assertSame(['missing' => 3, 'atRisk' => 2], $preview['missingAuthors']['xoopscomments.com_uid']);
+        self::assertSame(['missing' => 2, 'atRisk' => 1], $preview['missingAuthors']['xoopspoll_log.user_id']);
+        self::assertSame(0, $this->db->query("SHOW TABLES LIKE '{$this->prefix}seed_%'")->num_rows);
+        $blocked = $this->cli([...$options, '--apply'], false);
+        self::assertStringContainsString('inherit existing records', $blocked['error']);
+        self::assertSame('1', $this->value('SELECT COUNT(*) FROM {p}users'));
+        self::assertSame('3', $this->value('SELECT COUNT(*) FROM {p}groups'));
+        self::assertSame('2', $this->value('SELECT COUNT(*) FROM {p}xoopscomments WHERE com_uid=51'));
+        self::assertSame('1', $this->value('SELECT COUNT(*) FROM {p}xoopspoll_log WHERE user_id=52'));
+
+        $this->execute('ALTER TABLE {p}users AUTO_INCREMENT = 53');
+        $this->assertFreshReplay('users', 2, 27, 9);
+        self::assertSame([], $this->cli($options)['missingAuthors']);
+        $extend = $this->cli(['--seeder=users', '--count=3']);
+        self::assertSame(1, $extend['missingAuthors']['xoopspoll_log.user_id']['atRisk']);
+        $this->assertSeedRemoved(27, 9);
+        self::assertSame('4', $this->value('SELECT COUNT(*) FROM {p}xoopspoll_log'));
+    }
+
     public function testHandlersAndRecovery(): void
     {
         $cleanup = ['--cleanup', '--seed=27', '--confirm=delete-27'];

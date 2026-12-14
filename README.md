@@ -84,6 +84,12 @@ Small, medium and large mean 50, 500 and 5,000 users. The CLI accepts 1–10,000
 
 XOOPS supplies anonymous access implicitly and keeps its existing webmaster. Sample users have a non-password marker, reserved `example.invalid` addresses, disabled mail and disabled notifications. The three role names are membership labels with the same read grants. Registered users may already inherit these rights. No sample user receives administrative rights. Posts stay at zero because Core excludes private messages from the post count. The PM example calls the message handler directly so it sends no email.
 
+### Check for missing authors before creating users
+
+Pause other writers. A deleted member's ID can still appear on an article, comment or vote. Reusing that ID would make a new sample account appear to own the record. When a plan adds users, preview reports `missingAuthors` by table and column. `missing` counts rows with positive IDs absent from the users table. `atRisk` counts the subset in the next allocation range. Zero means anonymous and is excluded. A nonstandard auto-increment step can make the range conservative.
+
+Apply repeats the check and stops before inserting sample data if any row is at risk. On a disposable copy, verify the original identities, restore the missing accounts or reserve their IDs by moving the next user ID above the affected range. Preview again. The check never edits content. It covers registered user references and common Publisher, NewBB and XoopsPoll author and vote columns. Inventory other modules and serialized fields separately.
+
 ### Publish a share of Publisher articles
 
 The default is **0%** so a seed cannot expose articles to readers by surprise. With the [example provider installed](docs/TUTORIAL.md), preview a fresh seed from `XOOPS_TRUST_PATH`.

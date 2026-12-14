@@ -43,9 +43,16 @@ final class SeedResult
     public array $states = [];
     /** @var array<string,array<string,int>> Planned or observed statuses by table. */
     public array $itemStatus = [];
+    /** @var array<string,array{missing:int,atRisk:int}> Rows with absent users, by source column. */
+    public array $missingAuthors = [];
     /** @var array<string,string> */
     public array $review = [];
     public readonly string $run;
+
+    public function hasAuthorCollision(): bool
+    {
+        return array_sum(array_column($this->missingAuthors, 'atRisk')) > 0;
+    }
 
     public function __construct()
     {

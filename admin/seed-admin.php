@@ -101,7 +101,9 @@ if ($post) {
             flush();
         };
         $result = $runner->run($config, $selection, $operation === 'preview', $progress);
-        if ($result->planned > 0) {
+        if ($result->hasAuthorCollision()) {
+            echo '<p>New users could inherit existing records. Review missingAuthors before seeding.</p>';
+        } elseif ($result->planned > 0) {
             $_SESSION['xoops_seed_preview'] = ['plan' => $plan, 'expires' => time() + 600];
             echo '<p>Preview only. Review the counts before applying.</p>';
         } elseif ($result->generated > 0) {

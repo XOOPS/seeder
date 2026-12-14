@@ -77,6 +77,32 @@ final readonly class Database
             . ($table ? " AND CAST($name AS BINARY) = CAST(? AS BINARY)" : '');
     }
 
+    /** @return array{int,int} Possible UID range, upper bound exclusive, with other writers paused. */
+    public function userIdRange(int $count): array
+    {
+        // MySQL caches AUTO_INCREMENT. MariaDB has no statistics expiry setting.
+        $expiry = $this->rows("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")[0]['Value'] ?? null;
+        if ($expiry !== null) {
+            $this->write('SET SESSION information_schema_stats_expiry = 0');
+        }
+        try {
+            $row = $this->rows(
+                'SELECT AUTO_INCREMENT AS first_id, @@auto_increment_increment AS step_size'
+                    . ' FROM information_schema.TABLES WHERE ' . $this->schemaFilter(true),
+                [trim($this->table('users'), '`')],
+            );
+            $first = (int) ($row[0]['first_id'] ?? 0);
+            if ($first < 1) {
+                throw new RuntimeException('Cannot determine the next user ID.');
+            }
+            return [$first, $first + $count * (int) $row[0]['step_size']];
+        } finally {
+            if ($expiry !== null) {
+                $this->write('SET SESSION information_schema_stats_expiry = ' . (int) $expiry);
+            }
+        }
+    }
+
     /** @return array<string,string> */
     public function engines(): array
     {

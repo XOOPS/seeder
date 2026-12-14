@@ -21,6 +21,8 @@ final class Journal
     private array $schemas = [];
     /** @var array<string,string> */
     private array $engines;
+    /** @var array<string,int> */
+    private array $moduleIds = [];
 
     public function __construct(
         private readonly Installation $installation,
@@ -86,6 +88,9 @@ final class Journal
             $atomic = $atomic && $storage === 'InnoDB';
             $target = $this->installation->targets[$name] ?? throw new RuntimeException("Missing adapter: $name");
             $this->schemas[$name] = new RowSchema($this->db, $table, $target);
+        }
+        if (isset($ordered['users'])) {
+            $this->checkMissingAuthors();
         }
         $this->result->recovery = $atomic ? 'transaction' : 'compensation';
         return $atomic;
@@ -350,13 +355,81 @@ final class Journal
         $this->result->warnings[0] = ($this->result->warnings[0] ?? 0) + 1;
     }
 
+    /** @return array{string,string,list<int|string>}|null */
+    private function referenceCondition(string|ModuleReference $reference): ?array
+    {
+        if (is_string($reference)) {
+            if (!preg_match('/^[a-zA-Z0-9_]+$/D', $reference)) {
+                throw new RuntimeException('Invalid reference column.');
+            }
+            return [$reference, '', []];
+        }
+        $id = $this->moduleIds[$reference->module] ??= $this->installation->moduleId($reference->module);
+        if ($id < 1) {
+            return null;
+        }
+        $where = [$reference->moduleColumn => $id] + $reference->where;
+        $filter = '';
+        foreach ($where as $column => $expected) {
+            $filter .= " AND c.`$column` = ?";
+        }
+        return [$reference->field, $filter, array_values($where)];
+    }
+
+    private function checkMissingAuthors(): void
+    {
+        $new = 0;
+        for ($i = 1; $i <= $this->config->count; ++$i) {
+            if (!isset($this->entries["users:user.$i"])) {
+                ++$new;
+            }
+        }
+        if (!$new) {
+            return;
+        }
+        [$first, $limit] = $this->db->userIdRange($new);
+        $users = $this->db->table('users');
+        // Also check common content tables without a generation provider.
+        $sources = $this->installation->references['users'] + [
+            'publisher_items' => ['uid'], 'publisher_rating' => ['uid'], 'publisher_files' => ['uid'],
+            'publisher_categories' => ['moderator'], 'newbb_posts' => ['uid'], 'newbb_topics' => ['topic_poster'],
+            'newbb_votedata' => ['ratinguser'], 'xoopspoll_desc' => ['user_id'], 'xoopspoll_log' => ['user_id'],
+        ];
+        foreach ($sources as $child => $fields) {
+            $table = $this->db->table($child);
+            $storage = $this->engines[trim($table, '`')] ?? null;
+            if ($storage === null) {
+                continue;
+            }
+            if (!in_array($storage, self::SUPPORTED_ENGINES, true)) {
+                throw new RuntimeException("Unsupported storage for reference table $table.");
+            }
+            foreach ($fields as $reference) {
+                [$field, $filter, $bindings] = $this->referenceCondition($reference)
+                    ?? throw new RuntimeException("Cannot resolve module scope for $child.");
+                $uid = "c.`$field`";
+                $row = $this->db->rows(
+                    "SELECT COUNT(*) AS missing, SUM($uid >= ? AND $uid < ?) AS at_risk
+                     FROM $table c LEFT JOIN $users u ON u.uid = $uid
+                     WHERE $uid > 0 AND u.uid IS NULL$filter",
+                    [$first, $limit, ...$bindings],
+                )[0];
+                if ($row['missing']) {
+                    $key = "$child.$field";
+                    $this->result->missingAuthors[$key] ??= ['missing' => 0, 'atRisk' => 0];
+                    $this->result->missingAuthors[$key]['missing'] += (int) $row['missing'];
+                    $this->result->missingAuthors[$key]['atRisk'] += (int) $row['at_risk'];
+                }
+            }
+        }
+    }
+
     /** @param array<string,string> $states */
     private function protectParents(array &$states, bool $compensate, bool $inspect): void
     {
         $scope = $compensate ? 'run_id' : 'seed';
         $value = $compensate ? $this->result->run : $this->config->seed;
         $parents = [];
-        $moduleIds = [];
         foreach ($this->installation->references as $parent => $children) {
             if (!isset($this->schemas[$parent])) {
                 continue;
@@ -389,29 +462,15 @@ final class Journal
                 $join = $target === null ? '' : "LEFT JOIN $this->table r ON r.$scope = p.$scope
                     AND r.entity = ? AND r.row_id = c.`$target->primary`";
                 foreach ($fields as $reference) {
-                    $filter = '';
-                    $bindings = [];
-                    $field = $reference;
-                    if ($reference instanceof ModuleReference) {
-                        $field = $reference->field;
-                        $module = $reference->module;
-                        $moduleIds[$module] ??= $this->installation->moduleId($module);
-                        if ($moduleIds[$module] < 1) {
-                            if (!$inspect) {
-                                throw new RuntimeException("Cannot resolve a unique module ID for $module.");
-                            }
-                            $this->result->unresolved[$parent] = "module ID unavailable for $module";
-                            continue;
+                    $condition = $this->referenceCondition($reference);
+                    if ($condition === null) {
+                        if (!$inspect) {
+                            throw new RuntimeException("Cannot resolve a unique module ID for $reference->module.");
                         }
-                        $where = [$reference->moduleColumn => $moduleIds[$module]] + $reference->where;
-                        foreach ($where as $column => $expected) {
-                            $filter .= " AND c.`$column` = ?";
-                            $bindings[] = $expected;
-                        }
+                        $this->result->unresolved[$parent] = "module ID unavailable for $reference->module";
+                        continue;
                     }
-                    if (!preg_match('/^[a-zA-Z0-9_]+$/D', $field)) {
-                        throw new RuntimeException('Invalid reference column.');
-                    }
+                    [$field, $filter, $bindings] = $condition;
                     $source = $table;
                     if ($parent === $child) {
                         // DISTINCT forces materialization so MySQL permits reading the DELETE target.

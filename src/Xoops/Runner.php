@@ -95,6 +95,9 @@ final class Runner
                     return $this->result;
                 }
                 $atomic = $this->installation->checkPlan($ordered, $site, $config, $journal);
+                if (!$dry && $this->result->hasAuthorCollision()) {
+                    throw new RuntimeException('New users could inherit existing records. Review missingAuthors.');
+                }
             } else {
                 $atomic = $journal->open(null, $mode === 'status');
             }
