@@ -41,6 +41,8 @@ final class SeedResult
     public array $runs = [];
     /** @var array<string,int> */
     public array $states = [];
+    /** @var array<string,array<string,int>> Planned or observed statuses by table. */
+    public array $itemStatus = [];
     /** @var array<string,string> */
     public array $review = [];
     public readonly string $run;

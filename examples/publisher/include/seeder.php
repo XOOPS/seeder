@@ -49,10 +49,13 @@ return static function (Installation $site): void {
         [['short_url'], ['title']],
         static fn () => Helper::getInstance()->getHandler('Item'),
         [
-            'categoryid', 'uid', 'summary', 'body', 'datesub', 'status', 'meta_keywords',
+            'categoryid', 'uid', 'summary', 'body', 'datesub', 'dateexpire', 'status', 'meta_keywords',
             'meta_description', 'dohtml', 'cancomment', 'notifypub',
         ],
     );
+
+    // Status must also work when the module autoloader is inactive.
+    $site->statusLabels['publisher_items'] = [2 => 'published', 3 => 'offline'];
 
     $site->references['users']['publisher_categories'][] = 'moderator';
     $site->references['users']['publisher_items'][] = 'uid';

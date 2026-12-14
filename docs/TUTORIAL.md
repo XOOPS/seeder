@@ -1,6 +1,6 @@
 # Add XOOPS Seeder to a module using Publisher
 
-Build a module-owned seeder that creates **one community garden category and one offline article per active sample author**. With ten generated accounts, expect nine articles. The example registers with XOOPS Seeder through two files in Publisher. It leaves the module's installer, normal page requests, permissions and existing articles alone.
+Build a module-owned seeder that creates **one community garden category and one article per active sample author, offline by default**. With ten generated accounts, expect nine articles. The example registers with XOOPS Seeder through two files in Publisher. It leaves the module's installer, normal page requests, permissions and existing articles alone.
 
 ## 1. Check the module you have
 
@@ -37,7 +37,7 @@ The constructor tells the manager which module must be active, which dependencie
 parent::__construct(
     name: 'publisher',
     dependencies: ['users'],
-    version: 2,
+    version: 3,
     module: 'publisher',
     tables: ['publisher_categories', 'publisher_items'],
 );
@@ -118,7 +118,7 @@ Check that `publisher` is available and the initial status shows no tracked rows
 | Repeat apply | `skipped = 43`, `generated = 0` |
 | Status | `states.unchanged = 43` |
 
-In Publisher administration, look for **Community garden (712)** and offline reports. Public visibility requires a separate decision about publication and category permissions. This example grants no access. To verify relationships in SQL, substitute your actual prefix for `xoops_`. The query should return 9.
+In Publisher administration, look for **Community garden (712)** and offline reports. For a mixed set, choose a fresh seed and [set the published percentage](../README.md#publish-a-share-of-publisher-articles) for preview, apply and replay. With ten users and 50%, expect five published reports and four offline. This example grants no category access. Check the results below with the default percentage. To verify relationships in SQL, substitute your actual prefix for `xoops_`. The query should return 9.
 
 ```sql
 SELECT COUNT(*) AS valid_reports

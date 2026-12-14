@@ -22,6 +22,8 @@ final class Installation
     public array $policies = ModulePolicies::DEFAULTS;
     /** @var array<string,Target> */
     public array $targets = [];
+    /** @var array<string,array<int,string>> Stored status codes by table, including disabled providers. */
+    public array $statusLabels = [];
 
     /** @var array<string,list<Closure(Site,SeedConfiguration):void>> */
     public array $preflight = [];

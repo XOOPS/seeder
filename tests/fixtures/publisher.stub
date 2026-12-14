@@ -5,6 +5,7 @@ namespace XoopsModules\Publisher;
 
 interface Constants
 {
+    public const PUBLISHER_STATUS_PUBLISHED = 2;
     public const PUBLISHER_STATUS_OFFLINE = 3;
 }
 

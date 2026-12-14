@@ -26,6 +26,7 @@ Set XOOPS_ROOT to the installed htdocs and configure XOOPS_VAR_PATH/data/seeder.
 php $command [--seeder=all] [--count=50 | --size=small|medium|large] [--seed=27] [--dry-run | --apply]
 php $command --cleanup --seed=27 --confirm=delete-27
 php $command --list | --status [--seed=27] | --history [--seed=27] | --export-sql
+For the Publisher example, add --publisher-published-percent=0..100 (default 0).
 Add --config=NAME to use private data/seeder-NAME.php for this site.
 After --status use --cleanup with --adopt-changed (--confirm=release-27),
 --prune-missing (--confirm=prune-27) or both (--confirm=release-all-27).
@@ -40,7 +41,7 @@ try {
 
     $options = [];
     $pattern = '/^--(?:(apply|dry-run|cleanup|list|status|history|export-sql|adopt-changed|prune-missing)'
-        . '|(seeder|count|size|seed|confirm|config)=(.+))$/D';
+        . '|(seeder|count|size|seed|confirm|config|publisher-published-percent)=(.+))$/D';
     foreach (array_slice($argv, 1) as $option) {
         if ($option === '--help') {
             echo $usage, PHP_EOL;
@@ -66,7 +67,7 @@ try {
         isset($options['list']) => ['list'],
         isset($options['history']) => ['history', 'seed'],
         isset($options['status']) => ['status', 'seed'],
-        default => ['apply', 'dry-run', 'seeder', 'count', 'size', 'seed'],
+        default => ['apply', 'dry-run', 'seeder', 'count', 'size', 'seed', 'publisher-published-percent'],
     };
     if (
         array_diff(array_keys($options), $allowed)
@@ -84,6 +85,11 @@ try {
         throw new InvalidArgumentException($usage);
     }
 
+    $percent = $options['publisher-published-percent'] ?? null;
+    if ($percent !== null && (!ctype_digit($percent) || (int) $percent > 100)) {
+        throw new InvalidArgumentException('Expected a whole Publisher percentage from 0 to 100.');
+    }
+
     $xoopsDB = require __DIR__ . '/bootstrap.php';
     $vendor = XOOPS_TRUST_PATH . '/vendor';
     if (
@@ -99,6 +105,9 @@ try {
         throw new RuntimeException('Seeder disabled. Install the private configuration first.');
     }
     $settings = Installation::loadSettings($path);
+    if ($percent !== null) {
+        $settings['publisherPublishedPercent'] = (int) $percent;
+    }
     $config = SeedConfiguration::parse(
         (string) ($options['count'] ?? $options['size'] ?? $settings['volume'] ?? 'small'),
         (string) ($options['seed'] ?? $settings['seed'] ?? 27),

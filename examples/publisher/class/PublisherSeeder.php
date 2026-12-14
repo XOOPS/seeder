@@ -14,7 +14,7 @@ final class PublisherSeeder extends AbstractSeeder
         parent::__construct(
             name: 'publisher',
             dependencies: ['users'],
-            version: 2,
+            version: 3,
             module: 'publisher',
             tables: ['publisher_categories', 'publisher_items'],
         );
@@ -23,13 +23,22 @@ final class PublisherSeeder extends AbstractSeeder
     public function seed(Dataset $data): void
     {
         $seed = $data->config->seed;
+        $rank = [];
+        foreach ($data->users as $index => $author) {
+            if ($author->active) {
+                $rank[$index] = hash('sha256', "$seed/publisher.report.$index");
+            }
+        }
+        asort($rank, SORT_STRING);
+        $count = intdiv(count($rank) * $data->config->publisherPublishedPercent + 50, 100);
+        $published = array_slice($rank, 0, $count, true);
         $slug = "community-garden-$seed";
         $category = $data->add('publisher_categories', 'garden', [
             'parentid' => 0,
             'name' => "Community garden ($seed)",
             'description' => 'Volunteer reports from the community garden.',
             'created' => $data->config->asOf - 94608000,
-            'total' => 0,
+            'total' => $count,
             'short_url' => $slug,
             'meta_keywords' => 'community, garden',
             'meta_description' => 'News from the allotments.',
@@ -51,7 +60,10 @@ final class PublisherSeeder extends AbstractSeeder
                 'summary' => $summary,
                 'body' => "$summary We had $helpers volunteers. Next week we will check the irrigation.",
                 'datesub' => $fake->numberBetween($author->registered, $author->login),
-                'status' => Constants::PUBLISHER_STATUS_OFFLINE,
+                'dateexpire' => 0,
+                'status' => isset($published[$index])
+                    ? Constants::PUBLISHER_STATUS_PUBLISHED
+                    : Constants::PUBLISHER_STATUS_OFFLINE,
                 'short_url' => "$slug-$index",
                 'meta_keywords' => 'garden, volunteers',
                 'meta_description' => $summary,

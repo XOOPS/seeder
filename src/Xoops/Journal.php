@@ -91,6 +91,19 @@ final class Journal
         return $atomic;
     }
 
+    /** @param array<string,mixed> $row */
+    private function countStatus(string $name, array $row): void
+    {
+        $labels = $this->installation->statusLabels[$name] ?? [];
+        if (!$labels) {
+            return;
+        }
+        $this->result->itemStatus[$name] ??= array_fill_keys($labels, 0);
+        $label = $labels[$row['status'] ?? ''] ?? 'other';
+        $counts = &$this->result->itemStatus[$name];
+        $counts[$label] = ($counts[$label] ?? 0) + 1;
+    }
+
     public function createIfMissing(): void
     {
         if (!isset($this->engines[trim($this->table, '`')])) {
@@ -130,6 +143,7 @@ final class Journal
         }
         $schema = $this->schemas[$name];
         $schema->validate($values);
+        $this->countStatus($name, $values);
         $hash = hash('sha256', serialize([
             $seeder->name, $seeder->version, $name, $values, $this->config->locale, $this->config->asOf,
         ]));
@@ -263,7 +277,11 @@ final class Journal
                 $states[$key] = 'unresolved';
                 continue;
             }
-            $states[$key] = $this->classify($entry, $this->schemas[$entry['entity']]->snapshot((int) $entry['row_id']));
+            $row = $this->schemas[$entry['entity']]->snapshot((int) $entry['row_id']);
+            $states[$key] = $this->classify($entry, $row);
+            if ($mode === 'status' && $row !== null) {
+                $this->countStatus($entry['entity'], $row);
+            }
         }
         $this->protectParents($states, $compensate, $mode === 'status');
         if ($mode === 'status' && $this->result->unresolved) {

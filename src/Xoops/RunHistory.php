@@ -127,6 +127,9 @@ final class RunHistory
         ];
         if ($selection !== null) {
             $details += ['count' => $config->count, 'locale' => $config->locale, 'asOf' => $config->asOf];
+            if (isset($result->versions['publisher'])) {
+                $details['publisherPublishedPercent'] = $config->publisherPublishedPercent;
+            }
         }
         $this->db->write(
             "INSERT INTO $this->table (run_id, seed, operation, selection, outcome, details)

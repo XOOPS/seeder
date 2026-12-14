@@ -17,6 +17,7 @@ return [
     'prefix' => 'xoops',
     'seed' => 27,
     'volume' => 'small',
+    'publisherPublishedPercent' => 0, // Publish only on an isolated test site.
     'locale' => 'en_US',
     'asOf' => 1767225600, // UTC epoch for reproducible activity dates.
     'profileFields' => [], // e.g. ['home_city' => 'city'] for a configured Profile text field

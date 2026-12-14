@@ -79,9 +79,22 @@ Small, medium and large mean 50, 500 and 5,000 users. The CLI accepts 1–10,000
 | permissions | Groups and read grants for active System, Profile, PM and the System main menu when present. PM with an admin area also gets an empty PM Managers group with module-level administration. |
 | profile | Users and profile rows keyed by uid when Profile is active. Standard biography, location, occupation and interests live on users. |
 | pm | The registered [PM example](examples/pm.php) creates private messages between active sample users. It depends on users and permissions. |
+| publisher | The [Publisher example](docs/TUTORIAL.md) creates a garden category and one article per active sample user. |
 | all | Every registered seeder, once per dependency. Inactive module selections appear in `unavailable`. |
 
 XOOPS supplies anonymous access implicitly and keeps its existing webmaster. Sample users have a non-password marker, reserved `example.invalid` addresses, disabled mail and disabled notifications. The three role names are membership labels with the same read grants. Registered users may already inherit these rights. No sample user receives administrative rights. Posts stay at zero because Core excludes private messages from the post count. The PM example calls the message handler directly so it sends no email.
+
+### Publish a share of Publisher articles
+
+The default is **0%** so a seed cannot expose articles to readers by surprise. With the [example provider installed](docs/TUTORIAL.md), preview a fresh seed from `XOOPS_TRUST_PATH`.
+
+```sh
+php vendor/bin/seed.php --seeder=publisher --size=small --seed=27 --publisher-published-percent=10 --dry-run
+```
+
+Check `itemStatus.publisher_items` for **5 published and 40 offline** articles. Replace `--dry-run` with `--apply` to write the same plan. Use `--status --seed=27` to inspect the stored counts. The CLI accepts a whole percentage from 0 through 100 and overrides the private integer setting `publisherPublishedPercent`. The webmaster page uses the private setting.
+
+The provider rounds to the nearest article, with halves rounded up, and ranks stable report keys by a hash of the seed and key. Dates fall between registration and last login, with no expiry. Use an `asOf` no later than the test date. Category permissions still govern access. Check with a member who can read the category and a guest who cannot. Use a fresh seed when changing the percentage or the size of a mixed set, since the chosen articles and category total can change. Replay never republishes existing rows.
 
 ## Webmaster interface
 
@@ -101,7 +114,7 @@ The result's `warnings` map reports numeric SQL warning codes and counts observe
 
 **Clean up before uninstalling modules or removing provider files.** Views and unsupported engines in tracked or referenced tables make status incomplete. Restore the original tables before cleanup. A recovery value of `none` with unresolved entries does not authorize pruning. Deactivation preserves module identity. Uninstalling can strand an entire seed. If `--status` reports `unresolved`, inspect the per-entity reasons and keys. Other entries are marked `unreviewed` because their relationships cannot be verified. Restore the matching provider, module and schema or a consistent backup. Pruning requires a verified missing row in a readable table.
 
-Users and PM now use seeder version 3 and Publisher uses version 2. Before switching versions, review [dataset upgrades](docs/development.md#upgrading-a-dataset).
+Users, PM and the Publisher example use seeder version 3. Before switching versions, review [dataset upgrades](docs/development.md#upgrading-a-dataset).
 
 A seed identifies one dataset across runs and sizes. Replay reuses unchanged journaled rows. Increasing volume adds the remaining keys. Reducing it leaves the extra records in place. Replay compares the planned fields as persisted, excluding volatile user activity (`last_login`, `posts`). A changed plan, changed stable planned value, missing row or unowned name/email collision stops the run. Use a different seed for another dataset. Database-generated IDs can differ between sites.
 
