@@ -4,7 +4,7 @@ Build a module-owned seeder that creates **one community garden category and one
 
 ## 1. Check the module you have
 
-This walkthrough targets **Publisher 2.0.0** in `htdocs/modules/publisher` and XOOPS Core 2.7.5-Beta2. The tested build identifies itself as 2.0.0 Alpha.1. Use PHP 8.3+ for this Publisher build. Its manifest lists 8.2, but its handlers use typed class constants such as `private const string TABLE`. The standalone seeder supports PHP 8.2. Check older Publisher releases and renamed clones separately.
+This walkthrough uses **Publisher 2.0.0** in `htdocs/modules/publisher` on XOOPS Core 2.7.5 RC1. XOOPS Seeder and Publisher 2.0.0 RC1 each support PHP 8.2. Use **PHP 8.3+ for this example provider**. Its preflight check also covers earlier Publisher builds whose handlers use typed class constants. Check older releases and renamed clones separately.
 
 Start with a backed-up, **offline test site**. Install and activate Publisher normally. Use a build without active Tag integration. Publisher's item handler can update Tag records after inserting the article, even when you supply no tags. Those writes would bypass the journal.
 

@@ -1,18 +1,29 @@
 # XOOPS Seeder
 
-Generate reproducible community data for an offline development or test installation of XOOPS Core 2.7.5-Beta2. Start with a completed XOOPS installation, including its administrator, groups, System module and blocks. Choose the PHP runner for repeatable datasets or the standalone SQL sample for a fresh disposable site.
+XOOPS Seeder 0.5.0-alpha.2 generates reproducible community data for offline development and test sites. The PHP runner has been tested on XOOPS Core 2.7.5 RC1. Start with a completed XOOPS installation, including its administrator, groups, System module and blocks. Choose the PHP runner for repeatable datasets or the standalone SQL sample for a fresh disposable site.
 
 ## Install the PHP package
 
 Install **one copy per development or test site** with Composer in the directory identified by `XOOPS_TRUST_PATH` (normally `xoops_lib`). Core loads `vendor/autoload.php` during startup. All modules then share `xoops/seeder` and Faker. Keep the library and private data directories outside the web root. Use Composer 2.2+ and PHP 8.2+ with mysqli, mbstring and Core's required extensions.
 
-### Install from this checkout
-
 Use a separate development site or disposable Core checkout for everyday seeding. Core tracks generated files under `xoops_lib/vendor`. Installing in a Core checkout you commit from can block pulls or accidentally include generated class maps and proxies in a Core change.
 
-Open a shell in the site's actual library directory. Keep the XOOPS Seeder checkout outside it. Preserve the site's `composer.json` and `composer.lock`. For a fresh distribution with neither file, first copy `composer.dist.json` to `composer.json` and the matching `composer.dist.lock` to `composer.lock` if supplied.
+Open a shell in the site's actual library directory. Preserve the site's `composer.json` and `composer.lock`. For a fresh distribution with neither file, first copy `composer.dist.json` to `composer.json` and the matching `composer.dist.lock` to `composer.lock` if supplied.
 
-Replace the example path with the trusted checkout. This works before a public release is available.
+If you already use the Publisher example, [review the dataset upgrade steps](docs/development.md#upgrading-a-dataset) first. Update both provider files together.
+
+### Install from Packagist
+
+To install this alpha, request its exact version. Review the changes to your site's Composer files before running the seeder.
+
+```sh
+composer require --dev "xoops/seeder:0.5.0-alpha.2"
+php vendor/bin/seed.php --help
+```
+
+### Install from this checkout
+
+Keep the local checkout outside the site's library directory. Replace the example path with your trusted checkout.
 
 ```sh
 composer config repositories.seeder path /path/to/seeder
@@ -20,7 +31,7 @@ composer require --dev "xoops/seeder:@dev"
 php vendor/bin/seed.php --help
 ```
 
-On Windows use a path such as `C:/dev/seeder`. Composer normally links the checkout to `vendor/xoops/seeder`. Keep it available. If your repository provides a tagged release, use `composer require --dev xoops/seeder` instead of configuring a local path. Avoid copying files into `vendor` by hand. Core uses an authoritative Composer class map. After adding, moving or renaming classes in a linked package, run `composer dump-autoload -a` from `XOOPS_TRUST_PATH`.
+On Windows use a path such as `C:/dev/seeder`. Composer normally links the checkout to `vendor/xoops/seeder`. Keep it available. Avoid copying files into `vendor` by hand. Core uses an authoritative Composer class map. After adding, moving or renaming classes in a linked package, run `composer dump-autoload -a` from `XOOPS_TRUST_PATH`.
 
 If you renamed a linked checkout, run `composer config repositories.seeder path /path/to/seeder` with its new location in `XOOPS_TRUST_PATH`. Run `composer update xoops/seeder`, review the lock file changes and verify `php vendor/bin/seed.php --list` on the configured site.
 
@@ -41,7 +52,7 @@ Core ships generated files in `vendor`. A replacement can leave the seeder direc
 **Upgrading to a different release.** Installing from an old site lock can downgrade Core libraries even if the version constraints look unchanged. Work in a separate staging copy of the new release with a disposable database.
 
 1. In the staging library directory, start with the new `composer.dist.json` and `composer.dist.lock` as `composer.json` and `composer.lock`. Preserve any customized files separately. If the release has no matching lock, resolve and review a fresh dependency set in staging.
-2. Reapply the site's repositories, settings, requirements and development dependencies, including the [seeder installation](#install-from-this-checkout). For an existing dataset, use the recorded Faker version if compatible. For example, after configuring the path repository, run `composer require --dev "xoops/seeder:@dev" "fakerphp/faker:1.24.1"` for that version.
+2. Reapply the site's repositories, settings, requirements and development dependencies, including the [seeder installation](#install-the-php-package). For an existing dataset, use the recorded Faker version if compatible. For example, after configuring the path repository, run `composer require --dev "xoops/seeder:@dev" "fakerphp/faker:1.24.1"` for that version.
 3. Compare the resulting lock with **both** the new distribution lock and the previous site lock. Check Core upgrades, local packages and any removals. Stop on unexplained changes. Verify every profile before promoting the reviewed files to a development site. Keep the previous site and database backup together for rollback.
 
 From the matching library directory with `XOOPS_ROOT` set, substitute your seed, profile and original selection.
@@ -92,7 +103,7 @@ Apply repeats the check and stops before inserting sample data if any row is at 
 
 ### Publish a share of Publisher articles
 
-The default is **0%** so a seed cannot expose articles to readers by surprise. With the [example provider installed](docs/TUTORIAL.md), preview a fresh seed from `XOOPS_TRUST_PATH`.
+The default is **0%** so a seed cannot expose articles to readers by surprise. The [example provider](docs/TUTORIAL.md) requires PHP 8.3+ even when Publisher itself runs on PHP 8.2. With the provider installed, preview a fresh seed from `XOOPS_TRUST_PATH`.
 
 ```sh
 php vendor/bin/seed.php --seeder=publisher --size=small --seed=27 --publisher-published-percent=10 --dry-run
